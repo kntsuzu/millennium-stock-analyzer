@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Millennium Stock Analyzer — 銘柄徹底分析</title>
+  <meta name="description" content="1000点満点の多次元分析で銘柄の真価を見極める株式分析ダッシュボード" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+JP:wght@300;400;500;600;700;800;900&display=swap"
+    rel="stylesheet">
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+  <link rel="stylesheet" href="src/index.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+  <!-- Background effects -->
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+  <div class="bg-glow bg-glow-3"></div>
+
+  <div id="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-inner">
+        <div class="logo">
+          <span class="logo-icon">📊</span>
+          <div>
+            <h1 class="logo-title">Millennium Analyzer</h1>
+            <span class="logo-subtitle">銘柄徹底分析システム v2.0</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span class="badge badge-glow" id="api-status-badge">API未接続</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Input Section -->
+    <section class="input-section" id="input-section">
+      <div class="input-card glass-card">
+        <h2 class="section-title">
+          <span class="section-icon">🎯</span>
+          分析対象の設定
+        </h2>
+        <form id="analysis-form" class="input-form">
+          <div class="input-grid">
+            <div class="input-group">
+              <label for="ticker">銘柄コード</label>
+              <input type="text" id="ticker" placeholder="例: 7203" required />
+            </div>
+            <div class="input-group">
+              <label for="market">市場</label>
+              <select id="market">
+                <option value="TSE-Prime">東証プライム</option>
+                <option value="TSE-Standard">東証スタンダード</option>
+                <option value="TSE-Growth">東証グロース</option>
+                <option value="NYSE">NYSE</option>
+                <option value="NASDAQ">NASDAQ</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="analysis-date">分析基準日</label>
+              <input type="date" id="analysis-date" />
+            </div>
+          </div>
+
+          <!-- API Key Collapsible -->
+          <details class="api-key-section" id="api-key-section">
+            <summary class="api-key-toggle">
+              <span>🔑 APIキー設定</span>
+              <span class="api-key-status" id="api-key-status"></span>
+            </summary>
+            <div class="api-key-content">
+              <div class="input-grid" style="grid-template-columns: 1fr 1fr 1fr;">
+                <div class="input-group">
+                  <label for="groq-key">Groq API Key ⭐推奨・無料</label>
+                  <input type="password" id="groq-key" placeholder="gsk_..." />
+                </div>
+                <div class="input-group">
+                  <label for="api-key">Gemini API Key</label>
+                  <input type="password" id="api-key" placeholder="AIza..." />
+                </div>
+                <div class="input-group">
+                  <label for="openai-key">OpenAI API Key</label>
+                  <input type="password" id="openai-key" placeholder="sk-..." />
+                </div>
+              </div>
+              <p class="api-key-hint">
+                ⭐ <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a>（無料・高速・Llama
+                3.3搭載）が最もおすすめです。
+                他に <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini</a> や
+                <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI</a> も使えます。
+              </p>
+              <button type="button" class="btn btn-small" id="save-api-key-btn" onclick="saveApiKey()">
+                💾 キーを保存
+              </button>
+            </div>
+          </details>
+
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary btn-glow" id="analyze-btn">
+              <span class="btn-icon">⚡</span>
+              <span id="analyze-btn-text">AI分析を開始</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="demo-btn" onclick="loadDemo()">
+              <span class="btn-icon">🎮</span>
+              デモデータ表示
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay hidden" id="loading-overlay">
+      <div class="loading-card glass-card">
+        <div class="loading-spinner"></div>
+        <div class="loading-text" id="loading-text">データを取得中...</div>
+        <div class="loading-steps">
+          <div class="loading-step" id="step-1">
+            <span class="step-icon">⏳</span>
+            <span>株価データを取得中...</span>
+          </div>
+          <div class="loading-step" id="step-2">
+            <span class="step-icon">⏳</span>
+            <span>Gemini AIで分析中...</span>
+          </div>
+          <div class="loading-step" id="step-3">
+            <span class="step-icon">⏳</span>
+            <span>レポート生成中...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error Display -->
+    <div class="error-card glass-card hidden" id="error-card">
+      <span class="error-icon">❌</span>
+      <span class="error-message" id="error-message"></span>
+      <button class="btn btn-small" onclick="hideError()">閉じる</button>
+    </div>
+
+    <!-- Results Section (hidden initially) -->
+    <section class="results-section hidden" id="results-section">
+      <!-- Stock Summary Bar -->
+      <div class="stock-summary glass-card" id="stock-summary"></div>
+
+      <!-- Action Bar -->
+      <div class="action-bar" id="action-bar">
+        <button class="btn btn-secondary btn-small" id="export-pdf-btn" onclick="exportPDF()">
+          <span class="btn-icon">📄</span>
+          PDFエクスポート
+        </button>
+        <button class="btn btn-secondary btn-small" onclick="copyJSON()">
+          <span class="btn-icon">📋</span>
+          JSONコピー
+        </button>
+      </div>
+
+      <!-- Phase Navigation Tabs -->
+      <nav class="phase-tabs" id="phase-tabs">
+        <button class="phase-tab active" data-phase="1">
+          <span class="tab-number">01</span>
+          <span class="tab-label">競合比較</span>
+          <span class="tab-sublabel">The Arena</span>
+        </button>
+        <button class="phase-tab" data-phase="2">
+          <span class="tab-number">02</span>
+          <span class="tab-label">多次元監査</span>
+          <span class="tab-sublabel">Deep Dive</span>
+        </button>
+        <button class="phase-tab" data-phase="3">
+          <span class="tab-number">03</span>
+          <span class="tab-label">スコアリング</span>
+          <span class="tab-sublabel">Millennium Score</span>
+        </button>
+        <button class="phase-tab" data-phase="4">
+          <span class="tab-number">04</span>
+          <span class="tab-label">最終判定</span>
+          <span class="tab-sublabel">Final Verdict</span>
+        </button>
+      </nav>
+
+      <!-- Phase Content -->
+      <div class="phase-content" id="phase-content"></div>
+    </section>
+  </div>
+
+  <footer class="footer">
+    <p>⚠️ この分析はAIによる情報整理であり、投資助言ではありません。投資判断は必ずご自身の責任で行ってください。</p>
+  </footer>
+
+  <script src="src/data.js"></script>
+  <script src="src/chart-render.js"></script>
+  <script src="src/phases.js"></script>
+  <script src="src/main.js"></script>
+</body>
+
+</html>

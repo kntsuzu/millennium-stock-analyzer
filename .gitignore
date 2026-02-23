@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+.venv
+venv/
+env/
+node_modules/
+.DS_Store
+*.log
+package.json
+vite.config.js
+src/chart.js
